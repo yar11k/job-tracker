@@ -1,12 +1,35 @@
 version: '3.8'
+
 services:
+  # База даних PostgreSQL
   db:
     image: postgres:16-alpine
     container_name: job_tracker_db
     environment:
-      - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=pass
-      - POSTGRES_DB=jobtracker
+      # Змінні середовища для PostgreSQL
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: jobtracker
     ports:
+      # Мапінг портів: хост:контейнер
       - "5432:5432"
+    volumes:
+      # Зберігаємо дані між перезапусками
+      - postgres_data:/var/lib/postgresql/data
     restart: always
+
+  # Наш застосунок (поки вимкнений, раскоментуй і налаштуй для деплою)
+  # app:
+  #   build: .
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/jobtracker
+  #     SPRING_DATASOURCE_USERNAME: user
+  #     SPRING_DATASOURCE_PASSWORD: pass
+  #   depends_on:
+  #     - db
+
+volumes:
+  # Том для зберігання даних PostgreSQL
+  postgres_data:

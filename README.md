@@ -1,30 +1,66 @@
 # Job Tracker API
 
-REST API сервіс для обліку відгуків на вакансії та відстеження процесу пошуку роботи.
+REST API для обліку відгуків на вакансії та відстеження процесу пошуку роботи.Pet-проект для трейні позиції.
 
 ## Стек технологій
 
-* **Java 21**
-* **Spring Boot 3.5.13** (Web, Data JPA, Validation)
-* **PostgreSQL** (у Docker-контейнері)
-* **Swagger / OpenAPI** (springdoc-openapi 2.8.4)
-* **Lombok**
-* **Maven**
+Java 21 | Spring Boot 3.5 | PostgreSQL | Flyway | Swagger/OpenAPI | Maven
 
-## Архітектурні рішення
+## Архітектура
 
-* **Багатошарова архітектура:** Controller -> Service -> Repository.
-* **DTO Pattern:** Розділення сутностей бази даних (Entity) та об'єктів передачі даних (DTO) для захисту ендпоінтів.
-* **Глобальна обробка помилок:** Використання `@RestControllerAdvice` для стандартизованих JSON-відповідей при помилках валідації (400) або відсутності ресурсу (404).
-* **Валідація:** Перевірка вхідних даних на рівні DTO за допомогою `jakarta.validation`.
+Контролер -> Сервіс -> Репозиторій. Розділення Entity та DTO для безпеки API.
 
-## Запуск проєкту локально
+## Запуск
 
-### Вимоги
-* Встановлені Java 21, Maven, Docker та Docker Compose.
+### 1. Піднімаємо PostgreSQL
 
-### Кроки запуску
-1. Клонувати репозиторій:
-   ```bash
-   git clone <ваше-посилання-на-репозиторій>
-   cd job-tracker
+```bash
+docker-compose up -d
+```
+
+### 2. Запускаємо застосунок
+
+```bash
+./mvnw spring-boot:run
+```
+
+Або в IDE (IntelliJ, VS Code з плагіном).
+
+## API ендпоінти
+
+| Метод | Шлях | Опис |
+|-------|------|------|
+| GET | /api/applications | Всі заявки (пагінація + фільтр по статусу) |
+| GET | /api/applications/{id} | Одна заявка по ID |
+| POST | /api/applications | Створити заявку |
+| PUT | /api/applications/{id} | Оновити заявку |
+| DELETE | /api/applications/{id} | Видалити заявку |
+
+### Параметри запиту
+
+- `status` — WISHLIST, APPLIED, INTERVIEW, OFFER, REJECTED
+- `page` — номер сторінки (default: 0)
+- `size` — розмір сторінки (default: 20)
+
+## Swagger документація
+
+Після запуску: http://localhost:8080/swagger-ui.html
+
+## Запуск тестів
+
+```bash
+./mvnw test
+```
+
+Тести використовують H2 в пам'яті, не потребують PostgreSQL.
+
+## Структура проекту
+
+```
+src/main/java/com/ystpnk/job_tracker/
+├── controller/    # REST контролери
+├── service/       # Бізнес-логіка
+├── repository/    # Робота з БД через JPA
+├── model/         # Entity та Enum
+├── dto/           # Data Transfer Objects
+└── exception/     # Обробка помилок

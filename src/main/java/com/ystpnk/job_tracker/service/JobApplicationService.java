@@ -1,60 +1,124 @@
 package com.ystpnk.job_tracker.service;
 
-import com.ystpnk.job_tracker.dto.JobApplicationDTO;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ystpnk.job_tracker.dto.JobApplicationCreateDto;
+import com.ystpnk.job_tracker.dto.JobApplicationResponseDto;
+import com.ystpnk.job_tracker.dto.JobApplicationUpdateDto;
+import com.ystpnk.job_tracker.dto.PageResponse;
+import com.ystpnk.job_tracker.exception.ResourceNotFoundException;
 import com.ystpnk.job_tracker.model.ApplicationStatus;
 import com.ystpnk.job_tracker.model.JobApplication;
 import com.ystpnk.job_tracker.repository.JobApplicationRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDate;
-import java.util.List;
 
 @Service
-@RequiredArgsConstructor
 public class JobApplicationService {
 
     private final JobApplicationRepository repository;
 
-    // Отримання всіх АБО фільтрація за статусом
-    public List<JobApplication> getApplications(ApplicationStatus status) {
+    public JobApplicationService(JobApplicationRepository repository) {
+        this.repository = repository;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<JobApplicationResponseDto> getApplications(
+            ApplicationStatus status, int page, int size) {
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by("dateApplied").descending());
+        Page<JobApplication> applicationPage;
+
         if (status != null) {
-            return repository.findByStatus(status); // Розумний пошук
+            applicationPage = repository.findByStatus(status, pageable);
+        } else {
+            applicationPage = repository.findAll(pageable);
         }
-        return repository.findAll();
+
+        List<JobApplicationResponseDto> content = applicationPage.getContent()
+                .stream()
+                .map(this::toResponseDto)
+                .collect(Collectors.toList());
+
+        return PageResponse.<JobApplicationResponseDto>builder()
+                .content(content)
+                .page(applicationPage.getNumber())
+                .size(applicationPage.getSize())
+                .totalElements(applicationPage.getTotalElements())
+                .totalPages(applicationPage.getTotalPages())
+                .first(applicationPage.isFirst())
+                .last(applicationPage.isLast())
+                .build();
     }
 
-    public JobApplication getApplicationById(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Вакансію з ID " + id + " не знайдено"));
+    @Transactional(readOnly = true)
+    public JobApplicationResponseDto getById(Long id) {
+        JobApplication application = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Заявку", id));
+        return toResponseDto(application);
     }
 
-    // Створення через DTO
-    public JobApplication createApplication(JobApplicationDTO dto) {
-        JobApplication application = new JobApplication();
-        mapDtoToEntity(dto, application); // Переливаємо дані
-        application.setDateApplied(LocalDate.now());
+    @Transactional
+    public JobApplicationResponseDto create(JobApplicationCreateDto dto) {
+        JobApplication application = JobApplication.builder()
+                .companyName(dto.getCompanyName())
+                .position(dto.getPosition())
+                .status(dto.getStatus())
+                .notes(dto.getNotes())
+                .dateApplied(LocalDate.now())
+                .build();
 
-        return repository.save(application);
+        JobApplication saved = repository.save(application);
+        return toResponseDto(saved);
     }
 
-    // Оновлення через DTO
-    public JobApplication updateApplication(Long id, JobApplicationDTO dto) {
-        JobApplication existing = getApplicationById(id);
-        mapDtoToEntity(dto, existing); // Переливаємо нові дані в існуючу вакансію
+    @Transactional
+    public JobApplicationResponseDto update(Long id, JobApplicationUpdateDto dto) {
+        JobApplication existing = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Заявку", id));
 
-        return repository.save(existing);
+        if (dto.getCompanyName() != null) {
+            existing.setCompanyName(dto.getCompanyName());
+        }
+        if (dto.getPosition() != null) {
+            existing.setPosition(dto.getPosition());
+        }
+        if (dto.getStatus() != null) {
+            existing.setStatus(dto.getStatus());
+        }
+        if (dto.getNotes() != null) {
+            existing.setNotes(dto.getNotes());
+        }
+
+        JobApplication updated = repository.save(existing);
+        return toResponseDto(updated);
     }
 
-    public void deleteApplication(Long id) {
+    @Transactional
+    public void delete(Long id) {
+        if (!repository.existsById(id)) {
+            throw new ResourceNotFoundException("Заявку", id);
+        }
         repository.deleteById(id);
     }
 
-    // Допоміжний метод, щоб не дублювати код
-    private void mapDtoToEntity(JobApplicationDTO dto, JobApplication entity) {
-        entity.setCompanyName(dto.getCompanyName());
-        entity.setPosition(dto.getPosition());
-        entity.setStatus(dto.getStatus());
-        entity.setNotes(dto.getNotes());
+    private JobApplicationResponseDto toResponseDto(JobApplication entity) {
+        return JobApplicationResponseDto.builder()
+                .id(entity.getId())
+                .companyName(entity.getCompanyName())
+                .position(entity.getPosition())
+                .status(entity.getStatus())
+                .dateApplied(entity.getDateApplied())
+                .notes(entity.getNotes())
+                .createdAt(entity.getCreatedAt() != null ? entity.getCreatedAt().toLocalDate() : null)
+                .updatedAt(entity.getUpdatedAt() != null ? entity.getUpdatedAt().toLocalDate() : null)
+                .build();
     }
 }
